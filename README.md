@@ -76,6 +76,7 @@ No frontend framework, bundler, or build step is used.
 
 
 ```markdown
+screenshots/login.png
 ![Log In / Sign Up](screenshots/login.png)
 ![Dashboard](screenshots/dashboard.png)
 ![Task Workspace](screenshots/task-detail.png)
