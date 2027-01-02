@@ -74,7 +74,6 @@ No frontend framework, bundler, or build step is used.
 
 ## 4. Screenshots / Output
 
-Add your screenshots here before submission (for example `screenshots/login.png`, `screenshots/dashboard.png`, `screenshots/task-detail.png`, `screenshots/settings.png`):
 
 ```markdown
 ![Log In / Sign Up](screenshots/login.png)
