@@ -10,11 +10,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!--
-    SVG icon sprite. Every icon in the app references one of these symbols with
-    <svg class="icon"><use href="#icon-name"></use></svg>, so there are no icon fonts
-    or external assets to download.
-  -->
+
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="icon-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="icon-tasks" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
@@ -50,12 +46,8 @@
     <symbol id="icon-inbox" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 13h4l2 3h4l2-3h4"/></symbol>
   </svg>
 
-  <!-- ====================================================================== -->
-  <!-- Auth screen: Log In / Sign Up (edge-to-edge split layout)              -->
-  <!-- Shown whenever there is no valid JWT session.                          -->
-  <!-- ====================================================================== -->
   <section id="welcome-screen" class="auth" aria-labelledby="welcome-title" hidden>
-    <!-- Left: minimalist brand panel (wordmark + one tagline only). -->
+
     <div class="auth__brand-panel">
       <div class="auth__brand">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -64,7 +56,6 @@
       <p class="auth__tagline">Track deadlines. Beat the crunch.</p>
     </div>
 
-    <!-- Right: Log In / Sign Up form, centered with plenty of whitespace. -->
     <div class="auth__form-panel">
       <div class="auth__form-wrap">
         <div id="auth-loading" class="auth__loading" role="status" hidden>
@@ -142,9 +133,6 @@
     </div>
   </section>
 
-  <!-- ====================================================================== -->
-  <!-- Main application shell                                                 -->
-  <!-- ====================================================================== -->
   <div id="app" class="app" hidden>
     <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
@@ -211,17 +199,14 @@
       </header>
 
       <main id="main-content" class="main" tabindex="-1">
-        <!-- Global in-app alert banner (urgent tasks, overdue tasks, crunch windows). -->
+
         <div id="alert-banner" class="alert-banner" role="status" aria-live="polite" hidden></div>
-        <!-- The active SPA view is rendered here. -->
+
         <div id="view" class="view"></div>
       </main>
     </div>
   </div>
 
-  <!-- ====================================================================== -->
-  <!-- Add / edit task dialog (native <dialog> gives focus trapping + Esc)    -->
-  <!-- ====================================================================== -->
   <dialog id="task-dialog" class="modal" aria-labelledby="task-dialog-title">
     <form id="task-form" class="modal__panel" novalidate>
       <header class="modal__header">
@@ -300,9 +285,6 @@
     </form>
   </dialog>
 
-  <!-- ====================================================================== -->
-  <!-- Confirm "Done" dialog (shown before a task is marked completed)        -->
-  <!-- ====================================================================== -->
   <dialog id="done-dialog" class="modal done-modal" aria-labelledby="done-dialog-title" aria-describedby="done-dialog-desc">
     <div class="done-modal__panel">
       <span class="done-modal__icon" aria-hidden="true">
@@ -317,7 +299,6 @@
     </div>
   </dialog>
 
-  <!-- Toast notifications (in-app confirmations, not browser notifications). -->
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <noscript>
