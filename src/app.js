@@ -7,7 +7,7 @@
  *   3. Welcome / profile gate, sidebar drawer, and hash routing
  *   4. Global alert banner and browser notifications
  *   5. One render function per view (dashboard, tasks, timeline, calendar, subjects, settings, detail)
- *   6. Add/edit task dialog, backup, import/export, sample data
+ *   6. Add/edit task dialog, backup, and import/export
  *   7. Event wiring and boot
  *
  * Scheduling rules live in scheduler.js, and storage lives in storage.js.
@@ -70,6 +70,7 @@ const dom = {
   welcomeSection: $('welcome-section'),
   welcomeEmail: $('welcome-email'),
   welcomePassword: $('welcome-password'),
+  welcomePasswordToggle: $('welcome-password-toggle'),
   welcomeError: $('welcome-error'),
   welcomeSubmit: $('welcome-submit'),
 
@@ -366,6 +367,20 @@ function showAuthError(message) {
   dom.welcomeError.hidden = false;
 }
 
+/** Show or hide the auth password text, updating the eye button's icon + label. */
+function setPasswordVisibility(visible) {
+  const show = Boolean(visible);
+  dom.welcomePassword.type = show ? 'text' : 'password';
+  dom.welcomePasswordToggle.setAttribute('aria-pressed', String(show));
+  dom.welcomePasswordToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  dom.welcomePasswordToggle.title = show ? 'Hide password' : 'Show password';
+  dom.welcomePasswordToggle.querySelector('use')?.setAttribute('href', show ? '#icon-eye-off' : '#icon-eye');
+}
+
+function togglePasswordVisibility() {
+  setPasswordVisibility(dom.welcomePassword.type === 'password');
+}
+
 /** Switch the auth screen between the Log In and Sign Up tabs. */
 function setAuthMode(mode, { focus = true } = {}) {
   state.authMode = mode === 'signup' ? 'signup' : 'login';
@@ -386,6 +401,7 @@ function setAuthMode(mode, { focus = true } = {}) {
   dom.welcomeSubmit.textContent = isSignup ? 'Sign Up' : 'Log In';
   dom.welcomePassword.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
   dom.welcomePassword.placeholder = isSignup ? 'At least 6 characters' : 'Your password';
+  setPasswordVisibility(false);
   clearAuthError();
 
   if (focus) {
@@ -402,6 +418,7 @@ function setAuthBusy(busy, label = '') {
   dom.authTabs.forEach((tab) => {
     tab.disabled = busy;
   });
+  dom.welcomePasswordToggle.disabled = busy;
 }
 
 /**
@@ -424,6 +441,8 @@ function openAuth(mode = 'login', { message = '', loading = false } = {}) {
   dom.authTabs.forEach((tab) => {
     tab.disabled = false;
   });
+  dom.welcomePasswordToggle.disabled = false;
+  setPasswordVisibility(false);
   clearAuthError();
 
   if (loading) {
@@ -510,6 +529,7 @@ async function handleAuthSubmit(event) {
     await getTasks(); // fill the in-memory cache before rendering any view
 
     dom.welcomePassword.value = '';
+    setPasswordVisibility(false);
     enterApp(profile);
     showToast(
       isSignup
@@ -1765,9 +1785,9 @@ function renderSettingsView() {
 
       <section class="settings-card" aria-labelledby="settings-backup-title">
         <div class="settings-card__head">
-          <p class="eyebrow">Backup &amp; samples</p>
+          <p class="eyebrow">Backup &amp; restore</p>
           <h2 class="settings-card__title" id="settings-backup-title">Schedule files</h2>
-          <p class="settings-card__desc">Move your task list between browsers, or explore a realistic semester.</p>
+          <p class="settings-card__desc">Move your task list between browsers or keep a portable JSON backup.</p>
         </div>
         <div class="settings-stack">
           <div class="backup-row">
@@ -1784,13 +1804,6 @@ function renderSettingsView() {
             </div>
             <button type="button" class="btn btn--secondary btn--sm" id="import-btn">${icon('upload', 'icon--sm')}Import .json</button>
             <input type="file" id="import-file-input" accept=".json,application/json" hidden>
-          </div>
-          <div class="backup-row">
-            <div>
-              <p class="backup-row__title">Load Sample Data</p>
-              <p class="backup-row__desc">10 realistic semester tasks — including two due within 48 hours and one overdue.</p>
-            </div>
-            <button type="button" class="btn btn--secondary btn--sm" id="load-sample-btn">${icon('refresh', 'icon--sm')}Load sample</button>
           </div>
         </div>
         <p class="backup-note">
@@ -1816,7 +1829,6 @@ function renderSettingsView() {
   $('export-btn').addEventListener('click', exportSchedule);
   $('import-btn').addEventListener('click', () => $('import-file-input').click());
   $('import-file-input').addEventListener('change', handleImportFile);
-  $('load-sample-btn').addEventListener('click', handleLoadSampleClick);
   $('reset-profile-btn').addEventListener('click', handleResetProfile);
 }
 
@@ -2544,7 +2556,7 @@ async function handleTaskDelete() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 14. Notifications, backup, import/export, sample data, reset               */
+/* 14. Notifications, backup, import/export, reset                            */
 /* -------------------------------------------------------------------------- */
 
 async function handleNotificationToggle() {
@@ -2683,36 +2695,6 @@ async function handleImportFile(event) {
   }
 }
 
-async function handleLoadSampleClick() {
-  const previousTasks = [...getCachedTasks()];
-  if (previousTasks.length > 0) {
-    const confirmed = window.confirm(
-      `Replace your current ${plural(previousTasks.length, 'task')} with the 10-task sample schedule?\n\nYour profile stays as it is. Uploaded files for removed tasks will be deleted.`
-    );
-    if (!confirmed) return;
-  }
-
-  state.busyJobs += 1;
-  try {
-    await flushNotesSave();
-    if (!state.profile) return;
-    const result = await replaceTasks(buildSampleTasks(new Date()));
-    resetTaskFilters();
-    resetCalendarState();
-    await cleanupOrphanedFiles(previousTasks, result.tasks);
-    showToast('Sample schedule loaded: 10 tasks with a live 48-hour crunch window.');
-    if (!state.profile) return;
-    renderRoute({ scroll: false });
-    checkBrowserNotifications();
-  } catch (error) {
-    if (handleAuthFailure(error)) return;
-    console.error('DueLine: could not load sample data.', error);
-    showToast(`Could not load sample data: ${error.message || 'unknown error'}`, 'error');
-  } finally {
-    state.busyJobs -= 1;
-  }
-}
-
 async function handleResetProfile() {
   const confirmed = window.confirm(
     'Reset your account data?\n\nThis permanently deletes every task saved to your DueLine account, clears reminder settings and all uploaded materials from this browser, and logs you out. Your account stays so you can log back in. Export a backup first if you need one.'
@@ -2755,174 +2737,6 @@ async function handleResetProfile() {
   showToast('Your account tasks and local data were reset. Log in again to start fresh.');
 }
 
-/* -------------------------------------------------------------------------- */
-/* 15. Realistic sample semester                                              */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Build ten relative-to-now sample tasks so the demo never goes stale:
- *   • 2 tasks due within 48h (DSA +9h, Java lab exam +31h)
- *   • 1 overdue task (-5h) so the red alert state is visible
- *   • Those same 3 tasks sit within 36h of each other -> crunch window
- *   • 1 completed task, plus tasks spread across the coming weeks
- */
-function buildSampleTasks(now = new Date()) {
-  const base = now.getTime();
-  const at = (hoursFromNow) => new Date(base + hoursFromNow * HOUR_MS).toISOString();
-  const ago = (hours) => at(-hours);
-
-  return [
-    {
-      id: 'sample-dsa-assignment-2',
-      title: 'DSA Assignment 2 — AVL Trees & Hashing',
-      subject: 'Data Structures',
-      category: 'Assignment',
-      priority: 'high',
-      announcedAt: ago(168),
-      deadline: at(9),
-      notes: 'Submit both parts in one PDF named 23CS_DSA_A2.pdf.\n\n1. Insert 34, 12, 47, 8, 25, 60, 19 into an AVL tree. Show every rotation.\n2. Hash 21, 34, 45, 66, 77 into a table of size 11 using h(k) = k mod 11. Compare separate chaining with linear probing.\n3. Add a short time-complexity table for search, insert, and delete.',
-      links: [
-        { id: 'sample-link-1', label: 'AVL rotations — video refresher', url: 'https://www.youtube.com/results?search_query=avl+tree+rotations' },
-        { id: 'sample-link-2', label: 'VisuAlgo — BST & AVL visualiser', url: 'https://visualgo.net/en/bst' },
-        { id: 'sample-link-3', label: 'Starter repository', url: 'https://github.com/' },
-      ],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(168),
-    },
-    {
-      id: 'sample-java-lab-exam',
-      title: 'Java Lab Exam — Collections & Exception Handling',
-      subject: 'Java Programming',
-      category: 'Lab Exam',
-      priority: 'high',
-      announcedAt: ago(96),
-      deadline: at(31),
-      notes: 'Lab exam in Lab 3 (2 hours, one computer per student).\n\nPrograms to revise:\n• ArrayList vs LinkedList\n• HashMap frequency count\n• Custom exception for invalid input\n• try-with-resources file reading\n\nBring your Java record and college ID. Upload output screenshots to the lab portal before you leave.',
-      links: [
-        { id: 'sample-link-4', label: 'Oracle — Collections tutorial', url: 'https://docs.oracle.com/javase/tutorial/collections/' },
-      ],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(96),
-    },
-    {
-      id: 'sample-dl-internal-1',
-      title: 'Digital Logic — Internal Assessment 1',
-      subject: 'Digital Logic',
-      category: 'Internal',
-      priority: 'medium',
-      announcedAt: ago(240),
-      deadline: at(-5),
-      notes: 'Covers K-maps (up to 4 variables), multiplexers, and flip-flop conversions.\n\nRe-do the tutorial sheet problems and write truth tables neatly. Closed book, 45 minutes.\n\nThis one slipped past its deadline — submit the answer sheet at the faculty desk today.',
-      links: [],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(240),
-    },
-    {
-      id: 'sample-dl-assignment-2',
-      title: 'Digital Logic Assignment 2 — Sequential Circuits',
-      subject: 'Digital Logic',
-      category: 'Assignment',
-      priority: 'medium',
-      announcedAt: ago(30),
-      deadline: at(90),
-      notes: 'Design and explain a 4-bit synchronous counter using JK flip-flops. Simplify the next-state equations with K-maps and include the timing diagram.\n\nHandwritten submission, stapled, with name and USN on the first page.',
-      links: [],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(30),
-    },
-    {
-      id: 'sample-math-internal-1',
-      title: 'Discrete Mathematics — Internal Test 1',
-      subject: 'Discrete Mathematics',
-      category: 'Internal',
-      priority: 'high',
-      announcedAt: ago(40),
-      deadline: at(140),
-      notes: 'Syllabus: set theory, relations, functions, and mathematical induction.\n\nPractice the previous two years’ question papers. Show all steps for 6-mark proofs. Bring a non-programmable calculator.',
-      links: [],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(40),
-    },
-    {
-      id: 'sample-dsa-lab-exam',
-      title: 'DSA Lab Exam — Trees & Graphs',
-      subject: 'Data Structures',
-      category: 'Lab Exam',
-      priority: 'high',
-      announcedAt: ago(72),
-      deadline: at(219),
-      notes: 'Lab exam on tree traversals and graph algorithms. Be ready to write BFS, DFS, and Dijkstra without looking at notes, then execute them on the given input file within the lab slot.',
-      links: [],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(72),
-    },
-    {
-      id: 'sample-java-mini-project',
-      title: 'Java Mini Project — Phase 1',
-      subject: 'Java Programming',
-      category: 'Project',
-      priority: 'medium',
-      announcedAt: ago(24),
-      deadline: at(296),
-      notes: 'Phase 1 deliverable: problem statement, use-case diagram, class diagram, and a working console prototype for the Student Result Management System.\n\nCommit the code to your GitHub repo and upload the short design report (max 6 pages) as PDF.',
-      links: [
-        { id: 'sample-link-5', label: 'Project repository', url: 'https://github.com/' },
-      ],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(24),
-    },
-    {
-      id: 'sample-dl-lab-record',
-      title: 'Digital Logic Lab Record',
-      subject: 'Digital Logic',
-      category: 'Other',
-      priority: 'low',
-      announcedAt: ago(48),
-      deadline: at(432),
-      notes: 'Complete experiments 1–8 with neat circuit diagrams, truth tables, and verified outputs. Get every page signed by the lab in-charge before the final lab.',
-      links: [],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(48),
-    },
-    {
-      id: 'sample-math-assignment-2',
-      title: 'Discrete Mathematics — Assignment 2',
-      subject: 'Discrete Mathematics',
-      category: 'Assignment',
-      priority: 'low',
-      announcedAt: ago(12),
-      deadline: at(576),
-      notes: 'Solve the problem set on counting principles, recurrence relations, and graph colouring. Submit handwritten solutions with question numbers clearly marked. A group of two is allowed.',
-      links: [],
-      completed: false,
-      completedAt: null,
-      createdAt: ago(12),
-    },
-    {
-      id: 'sample-java-assignment-1',
-      title: 'Java Assignment 1 — OOP Banking System',
-      subject: 'Java Programming',
-      category: 'Assignment',
-      priority: 'high',
-      announcedAt: ago(288),
-      deadline: at(-24),
-      notes: 'Banking system with savings and current accounts, custom exceptions for insufficient balance, and file-based transaction history.\n\nSubmitted on time. Feedback: add JUnit tests in the next iteration.',
-      links: [],
-      completed: true,
-      completedAt: ago(48),
-      createdAt: ago(288),
-    },
-  ];
-}
-
 function resetCalendarState() {
   const now = new Date();
   state.calendarCursor = startOfMonth(now);
@@ -2930,7 +2744,7 @@ function resetCalendarState() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 16. Global event wiring                                                    */
+/* 15. Global event wiring                                                    */
 /* -------------------------------------------------------------------------- */
 
 /* ----- "Done" confirmation dialog ----- */
@@ -3073,6 +2887,7 @@ function handleDocumentClick(event) {
 function bindEvents() {
   // Auth screen: tabs + form
   dom.welcomeForm.addEventListener('submit', handleAuthSubmit);
+  dom.welcomePasswordToggle.addEventListener('click', togglePasswordVisibility);
   dom.authTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       if (!state.authBusy) setAuthMode(tab.dataset.authTab);
@@ -3172,7 +2987,7 @@ function bindEvents() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 17. Boot                                                                   */
+/* 16. Boot                                                                   */
 /* -------------------------------------------------------------------------- */
 
 /** Validate a saved JWT on load, then enter the app — or show the login screen. */
