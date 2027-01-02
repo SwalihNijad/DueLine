@@ -1,13 +1,3 @@
-/**
- * Auth routes — /api/auth
- *
- *   POST /register  create an account, return { token, user }
- *   POST /login     verify email + password, return { token, user }
- *   GET  /me        protected; return the profile for the Bearer token
- *
- * Passwords are hashed with bcryptjs before they touch the database. The
- * plain password is never stored and never returned.
- */
 
 const express = require('express');
 const bcrypt = require('bcryptjs');
@@ -34,16 +24,12 @@ function cleanText(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** Create a signed JWT whose subject is the user's Mongo _id. */
 function signToken(user) {
   return jwt.sign({ sub: user._id.toString() }, process.env.JWT_SECRET, {
     expiresIn: TOKEN_LIFETIME,
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* POST /api/auth/register                                                    */
-/* -------------------------------------------------------------------------- */
 router.post(
   '/register',
   asyncHandler(async (req, res) => {
@@ -75,9 +61,6 @@ router.post(
   })
 );
 
-/* -------------------------------------------------------------------------- */
-/* POST /api/auth/login                                                       */
-/* -------------------------------------------------------------------------- */
 router.post(
   '/login',
   asyncHandler(async (req, res) => {
@@ -87,7 +70,6 @@ router.post(
 
     if (!email || !password) throw httpError(400, 'Email and password are required.');
 
-    // passwordHash is `select: false` in the schema, so ask for it explicitly.
     const user = await User.findOne({ email }).select('+passwordHash');
     if (!user) throw httpError(401, 'Invalid email or password.');
 
@@ -98,9 +80,6 @@ router.post(
   })
 );
 
-/* -------------------------------------------------------------------------- */
-/* GET /api/auth/me (protected)                                               */
-/* -------------------------------------------------------------------------- */
 router.get(
   '/me',
   requireAuth,

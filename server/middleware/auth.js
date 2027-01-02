@@ -1,10 +1,3 @@
-/**
- * Auth middleware — protects routes that need a logged-in user.
- *
- * The frontend sends `Authorization: Bearer <token>`. We verify the JWT with
- * JWT_SECRET, check that the user still exists, and attach `req.userId` so
- * every task query can be scoped to that user.
- */
 
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
@@ -26,7 +19,6 @@ async function requireAuth(req, res, next) {
     req.userId = user._id.toString();
     return next();
   } catch (error) {
-    // Covers expired/tampered tokens and a missing JWT_SECRET configuration.
     return res.status(401).json({ message: 'Your session has expired. Please log in again.' });
   }
 }

@@ -1,10 +1,3 @@
-/**
- * User model — one DueLine student account.
- *
- * Passwords are never stored directly: the auth route hashes them with bcryptjs
- * and saves only the resulting `passwordHash`. The field uses `select: false`
- * so normal queries cannot accidentally leak it to a response.
- */
 
 const mongoose = require('mongoose');
 
@@ -48,10 +41,6 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-/**
- * Shape sent to the frontend. Keep this as the single place that decides which
- * user fields are public, so the password hash can never be included.
- */
 userSchema.methods.toPublic = function toPublic() {
   return {
     id: this._id.toString(),

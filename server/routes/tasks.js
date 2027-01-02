@@ -1,15 +1,3 @@
-/**
- * Task routes — /api/tasks (every route requires a valid Bearer token).
- *
- *   GET    /      list the logged-in user's tasks
- *   POST   /      create a task
- *   PUT    /:id   update a task (partial updates are allowed)
- *   DELETE /:id   delete a task
- *
- * Security rule: every query includes `userId: req.userId`, so one student can
- * never read, change, or delete another student's tasks. Asking for someone
- * else's task ID simply returns 404, which does not reveal that it exists.
- */
 
 const express = require('express');
 const mongoose = require('mongoose');
@@ -22,7 +10,6 @@ const MAX_LINKS = 50;
 
 const router = express.Router();
 
-// Every route below this line needs `Authorization: Bearer <token>`.
 router.use(requireAuth);
 
 function httpError(status, message) {
@@ -43,10 +30,6 @@ function parseDate(value, label) {
   return date;
 }
 
-/**
- * Keep only clean `{ label, url }` pairs with http/https URLs. Invalid or
- * dangerous links (for example `javascript:`) are dropped instead of saved.
- */
 function sanitizeLinks(value) {
   if (!Array.isArray(value)) return [];
   const links = [];
@@ -70,10 +53,6 @@ function sanitizeLinks(value) {
   return links;
 }
 
-/**
- * Copy allowed fields from the request body onto a Task document.
- * With `partial: true` (PUT), only fields present in the body change.
- */
 function applyTaskInput(task, body, { partial }) {
   const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
 
@@ -128,9 +107,6 @@ function applyTaskInput(task, body, { partial }) {
   if (has('links')) task.links = sanitizeLinks(body.links);
 }
 
-/* -------------------------------------------------------------------------- */
-/* GET /api/tasks                                                             */
-/* -------------------------------------------------------------------------- */
 router.get(
   '/',
   asyncHandler(async (req, res) => {
@@ -139,9 +115,6 @@ router.get(
   })
 );
 
-/* -------------------------------------------------------------------------- */
-/* POST /api/tasks                                                            */
-/* -------------------------------------------------------------------------- */
 router.post(
   '/',
   asyncHandler(async (req, res) => {
@@ -152,9 +125,6 @@ router.post(
   })
 );
 
-/* -------------------------------------------------------------------------- */
-/* PUT /api/tasks/:id                                                         */
-/* -------------------------------------------------------------------------- */
 router.put(
   '/:id',
   asyncHandler(async (req, res) => {
@@ -170,9 +140,6 @@ router.put(
   })
 );
 
-/* -------------------------------------------------------------------------- */
-/* DELETE /api/tasks/:id                                                      */
-/* -------------------------------------------------------------------------- */
 router.delete(
   '/:id',
   asyncHandler(async (req, res) => {

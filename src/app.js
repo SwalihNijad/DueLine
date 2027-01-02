@@ -1,17 +1,3 @@
-/**
- * app.js — all DOM, rendering, and browser interaction for DueLine.
- *
- * How this file is organised:
- *   1. Imports, DOM references, and app state
- *   2. Small pure-ish helpers (escaping, dates, formatting)
- *   3. Welcome / profile gate, sidebar drawer, and hash routing
- *   4. Global alert banner and browser notifications
- *   5. One render function per view (dashboard, tasks, timeline, calendar, subjects, settings, detail)
- *   6. Add/edit task dialog, backup, and import/export
- *   7. Event wiring and boot
- *
- * Scheduling rules live in scheduler.js, and storage lives in storage.js.
- */
 
 import {
   DAY_MS,
@@ -49,14 +35,10 @@ import {
   deleteFilesForTask,
 } from './storage.js';
 
-/* -------------------------------------------------------------------------- */
-/* 1. DOM references & state                                                  */
-/* -------------------------------------------------------------------------- */
 
 const $ = (id) => document.getElementById(id);
 
 const dom = {
-  // Auth screen (Log In / Sign Up)
   welcome: $('welcome-screen'),
   authLoading: $('auth-loading'),
   authContent: $('auth-content'),
@@ -74,7 +56,6 @@ const dom = {
   welcomeError: $('welcome-error'),
   welcomeSubmit: $('welcome-submit'),
 
-  // App shell
   app: $('app'),
   sidebar: $('sidebar'),
   sidebarBackdrop: $('sidebar-backdrop'),
@@ -87,7 +68,6 @@ const dom = {
   alertBanner: $('alert-banner'),
   view: $('view'),
 
-  // Task dialog
   taskDialog: $('task-dialog'),
   taskForm: $('task-form'),
   taskDialogEyebrow: $('task-dialog-eyebrow'),
@@ -106,7 +86,6 @@ const dom = {
   taskSaveBtn: $('task-save-btn'),
   subjectSuggestions: $('subject-suggestions'),
 
-  // Confirm "Done" dialog
   doneDialog: $('done-dialog'),
   doneTaskTitle: $('done-task-title'),
   doneConfirmBtn: $('done-confirm-btn'),
@@ -118,24 +97,17 @@ const dom = {
 const KNOWN_ROUTES = ['dashboard', 'tasks', 'timeline', 'calendar', 'subjects', 'settings'];
 const NOTIFIED_KEY = 'dueline.notified.v1';
 
-// How often the visible view re-renders so countdowns, urgency colours, crunch
-// flags, stats, and the alert banner follow the real clock. Countdown labels
-// only show minutes, so every 30 seconds is plenty.
 const LIVE_TICK_MS = 30_000;
 
 const state = {
-  // Profile comes from GET /api/auth/me after login; it is never stored locally.
   profile: null,
   settings: getSettings(),
   currentRoute: { name: 'dashboard' },
 
-  // Auth screen state: which tab is open, whether a request is running, and
-  // the last email typed so a session expiry can prefill it.
-  authMode: 'login', // 'login' | 'signup'
+  authMode: 'login',
   authBusy: false,
   lastAuthEmail: '',
 
-  // All Tasks filters survive re-renders while navigating around the SPA.
   taskFilters: {
     query: '',
     category: 'all',
@@ -143,36 +115,26 @@ const state = {
     sort: 'soonest',
   },
 
-  // Calendar cursor = first day of the month being viewed; selected = YYYY-MM-DD.
   calendarCursor: startOfMonth(new Date()),
   calendarSelected: localDateKey(new Date()),
 
-  // Task dialog context.
   editingTaskId: null,
 
-  // Detail workspace temporary state.
-  pendingNotes: null, // { taskId, value, statusEl }
+  pendingNotes: null,
   noteTimer: null,
-  notesChain: Promise.resolve(true), // serialises notes PUT requests
+  notesChain: Promise.resolve(true),
   detailToken: 0,
   detailFiles: new Map(),
   fileObjectUrls: new Map(),
 
-  // "Mark as completed" confirmation dialog.
   doneTaskId: null,
   doneBusy: false,
 
-  // Reminder keys already shown in this browser tab/session.
   notifiedKeys: readNotifiedKeys(),
 
-  // Async jobs in progress (uploads, imports, deletes). The periodic live
-  // refresh waits until this is back to 0 so it never interrupts them.
   busyJobs: 0,
 };
 
-/* -------------------------------------------------------------------------- */
-/* 2. Helpers: escaping, dates, formatting                                    */
-/* -------------------------------------------------------------------------- */
 
 const ESCAPE_MAP = {
   '&': '&amp;',
@@ -182,12 +144,10 @@ const ESCAPE_MAP = {
   "'": '&#39;',
 };
 
-/** Escape text before placing it inside HTML so user input can never run as markup. */
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ESCAPE_MAP[char]);
 }
 
-/** Inline SVG icon that references a symbol from the sprite in index.html. */
 function icon(name, extraClass = '') {
   return `<svg class="icon ${extraClass}" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
 }
@@ -214,14 +174,12 @@ function addMonths(date, amount) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1);
 }
 
-/** Monday-based week start (Indian academic weeks usually begin on Monday). */
 function startOfWeek(date) {
   const day = startOfDay(date);
-  const offset = (day.getDay() + 6) % 7; // Monday = 0, Sunday = 6
+  const offset = (day.getDay() + 6) % 7;
   return addDays(day, -offset);
 }
 
-/** YYYY-MM-DD using local time (not UTC), so a late-night deadline stays on its day. */
 function localDateKey(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
@@ -271,7 +229,6 @@ function formatDaySub(key) {
   });
 }
 
-/** Convert a Date into the local "YYYY-MM-DDTHH:mm" format datetime-local inputs expect. */
 function toDateTimeLocalValue(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
@@ -332,7 +289,6 @@ function makeClientId(prefix) {
   return `${prefix}_${uuid || `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`}`;
 }
 
-/** Show a small in-app confirmation/error message. */
 function showToast(message, type = 'success') {
   const toast = document.createElement('div');
   toast.className = `toast${type === 'error' ? ' toast--error' : ''}`;
@@ -345,9 +301,6 @@ function showToast(message, type = 'success') {
   }, 3400);
 }
 
-/* -------------------------------------------------------------------------- */
-/* 3. Auth gate, sidebar drawer, routing                                      */
-/* -------------------------------------------------------------------------- */
 
 function updateSidebarProfile() {
   const profile = state.profile;
@@ -367,7 +320,6 @@ function showAuthError(message) {
   dom.welcomeError.hidden = false;
 }
 
-/** Show or hide the auth password text, updating the eye button's icon + label. */
 function setPasswordVisibility(visible) {
   const show = Boolean(visible);
   dom.welcomePassword.type = show ? 'text' : 'password';
@@ -381,7 +333,6 @@ function togglePasswordVisibility() {
   setPasswordVisibility(dom.welcomePassword.type === 'password');
 }
 
-/** Switch the auth screen between the Log In and Sign Up tabs. */
 function setAuthMode(mode, { focus = true } = {}) {
   state.authMode = mode === 'signup' ? 'signup' : 'login';
   const isSignup = state.authMode === 'signup';
@@ -409,7 +360,6 @@ function setAuthMode(mode, { focus = true } = {}) {
   }
 }
 
-/** Lock the submit button and tabs while a login/signup request is running. */
 function setAuthBusy(busy, label = '') {
   state.authBusy = busy;
   dom.welcomeSubmit.disabled = busy;
@@ -421,12 +371,6 @@ function setAuthBusy(busy, label = '') {
   dom.welcomePasswordToggle.disabled = busy;
 }
 
-/**
- * Show the full-screen auth gate.
- * @param {'login'|'signup'} mode
- * @param {{ message?: string, loading?: boolean }} options
- *   loading: show "Checking your session…" while boot validates a saved JWT.
- */
 function openAuth(mode = 'login', { message = '', loading = false } = {}) {
   flushNotesSave();
   clearDetailFileUrls();
@@ -465,7 +409,6 @@ function openAuth(mode = 'login', { message = '', loading = false } = {}) {
   }, 30);
 }
 
-/** Hand the app shell to a logged-in user once the task cache is filled. */
 function enterApp(profile) {
   state.profile = profile;
   state.settings = getSettings();
@@ -477,7 +420,6 @@ function enterApp(profile) {
   resetTaskFilters();
   resetCalendarState();
 
-  // Normalise an empty or unknown hash to the dashboard without adding history.
   const raw = window.location.hash.replace(/^#\/?/, '');
   const section = raw.split('/')[0];
   if (!KNOWN_ROUTES.includes(section) && section !== 'task') {
@@ -488,7 +430,6 @@ function enterApp(profile) {
   checkBrowserNotifications();
 }
 
-/** Log In / Sign Up submit: validate inline, call the API, then enter the app. */
 async function handleAuthSubmit(event) {
   event.preventDefault();
   if (state.authBusy) return;
@@ -501,7 +442,6 @@ async function handleAuthSubmit(event) {
   const email = dom.welcomeEmail.value.trim().toLowerCase();
   const password = dom.welcomePassword.value;
 
-  // Friendly inline validation before making a network request.
   if (isSignup) {
     if (!name) return showAuthError('Please enter your name.');
     if (name.length > 80) return showAuthError('Name must be 80 characters or fewer.');
@@ -526,7 +466,7 @@ async function handleAuthSubmit(event) {
       : await loginUser({ email, password });
 
     const profile = result.user || (await getCurrentUser());
-    await getTasks(); // fill the in-memory cache before rendering any view
+    await getTasks();
 
     dom.welcomePassword.value = '';
     setPasswordVisibility(false);
@@ -537,8 +477,6 @@ async function handleAuthSubmit(event) {
         : `Welcome back, ${firstName(profile.name)}.`
     );
   } catch (error) {
-    // Never leave a half-finished login behind (for example: login worked, but
-    // loading the tasks failed). The watcher stays on the auth screen.
     logoutUser();
     state.profile = null;
     showAuthError(
@@ -550,7 +488,6 @@ async function handleAuthSubmit(event) {
   }
 }
 
-/** Sidebar / Settings Log out: save pending notes, then forget the token. */
 async function handleLogout() {
   if (!state.profile) return;
 
@@ -561,7 +498,6 @@ async function handleLogout() {
     state.busyJobs -= 1;
   }
 
-  // A 401 while flushing may already have sent us to the login screen.
   if (!state.profile) return;
 
   logoutUser();
@@ -570,7 +506,6 @@ async function handleLogout() {
   try {
     window.sessionStorage.removeItem(NOTIFIED_KEY);
   } catch {
-    // Session storage is optional.
   }
   resetTaskFilters();
   resetCalendarState();
@@ -579,14 +514,9 @@ async function handleLogout() {
   showToast('You have been logged out.');
 }
 
-/**
- * Central handler for 401 responses from task requests. Clears the dead token
- * and returns to the auth screen with a clear inline message. Returns true when
- * the error was handled, so callers can stop their own error UI.
- */
 function handleAuthFailure(error) {
   if (!error || error.status !== 401) return false;
-  if (!state.profile) return true; // already signing out / on the auth screen
+  if (!state.profile) return true;
 
   if (state.noteTimer) window.clearTimeout(state.noteTimer);
   state.noteTimer = null;
@@ -599,7 +529,6 @@ function handleAuthFailure(error) {
   try {
     window.sessionStorage.removeItem(NOTIFIED_KEY);
   } catch {
-    // Session storage is optional.
   }
   resetTaskFilters();
   resetCalendarState();
@@ -608,7 +537,6 @@ function handleAuthFailure(error) {
   return true;
 }
 
-/** Show the auth screen unless it is already visible (keeps a half-typed form intact). */
 function showAuthGate() {
   if (dom.welcome.hidden) openAuth(state.authMode);
 }
@@ -632,7 +560,6 @@ function toggleSidebar() {
   else openSidebar();
 }
 
-/** Read the current hash and return { name, id? }. Unknown routes fall back to dashboard. */
 function parseRoute() {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const [name, ...rest] = raw.split('/');
@@ -642,7 +569,6 @@ function parseRoute() {
     try {
       id = decodeURIComponent(id);
     } catch {
-      // Keep the raw ID if it was not valid percent-encoding.
     }
     return { name: 'task', id };
   }
@@ -660,7 +586,6 @@ function updateActiveNav(routeName) {
   });
 }
 
-/** Scroll to the top instantly (the stylesheet uses smooth scrolling for in-page jumps). */
 function scrollPageToTop() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
@@ -670,17 +595,12 @@ function navigate(hash) {
   else window.location.hash = hash;
 }
 
-/**
- * Render the view for the current hash. This is the heart of the SPA:
- * there are no page reloads, only a swap of the contents inside #view.
- */
 function renderRoute({ scroll = false } = {}) {
   if (!state.profile) {
     showAuthGate();
     return;
   }
 
-  // Persist any half-typed notes before the old view is replaced.
   flushNotesSave();
   closeSidebar();
   clearDetailFileUrls();
@@ -730,11 +650,7 @@ function handleHashChange() {
   renderRoute({ scroll: true });
 }
 
-/* -------------------------------------------------------------------------- */
-/* 4. Global alert banner & browser notifications                             */
-/* -------------------------------------------------------------------------- */
 
-/** Shared helper: page heading block used by every top-level view. */
 function pageHead({ eyebrow, title, subtitle, actions = '' }) {
   return `
     <header class="page-head">
@@ -748,15 +664,11 @@ function pageHead({ eyebrow, title, subtitle, actions = '' }) {
   `;
 }
 
-/**
- * Re-render the banner at the top of every app view.
- * It appears for overdue tasks, deadlines inside 48 hours, or a crunch window.
- */
 function renderAlertBanner() {
   const now = new Date();
   const tasks = getCachedTasks();
   const crunchIds = detectCrunchWindows(tasks);
-  const urgent = getUrgentTasks(tasks, now); // overdue + due within 48h, sorted soonest first
+  const urgent = getUrgentTasks(tasks, now);
 
   let overdueCount = 0;
   let dueSoonCount = 0;
@@ -806,7 +718,6 @@ function renderAlertBanner() {
 
 function handleAlertAction(event) {
   if (!event.target.closest('[data-alert-action]')) return;
-  // Show active tasks, soonest first, so the banner leads somewhere useful.
   resetTaskFilters({ status: 'active', sort: 'soonest' });
   navigate('#/tasks');
 }
@@ -825,15 +736,9 @@ function persistNotifiedKeys() {
   try {
     window.sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify([...state.notifiedKeys]));
   } catch {
-    // Session storage is optional; reminders still work for this page load.
   }
 }
 
-/**
- * Send at most ONE browser notification per check, covering anything new:
- * overdue tasks, tasks inside 48 hours, or a newly detected crunch window.
- * Dedupe keys are kept in sessionStorage so a refresh does not spam the student.
- */
 function checkBrowserNotifications() {
   if (!state.profile || !state.settings.notifications) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -882,17 +787,6 @@ function checkBrowserNotifications() {
   persistNotifiedKeys();
 }
 
-/**
- * "Live countdown" refresh: re-render the current view from the real clock so
- * countdown labels, urgency colours, stats, the alert banner, calendar dots,
- * and week groupings never go stale while the app sits open.
- *
- * It is deliberately skipped whenever a re-render would steal focus or
- * interrupt the student: while typing in any field, while the task dialog or
- * the mobile drawer is open, during uploads/imports/deletes, while dragging a
- * file, on the welcome screen, or in a hidden tab. When the tab becomes
- * visible again, the visibility handler calls this immediately.
- */
 function liveRefresh() {
   if (!state.profile || document.hidden) return;
   if (state.busyJobs > 0) return;
@@ -909,13 +803,9 @@ function liveRefresh() {
   renderRoute({ scroll: false });
 }
 
-/* -------------------------------------------------------------------------- */
-/* 5. Shared UI builders                                                      */
-/* -------------------------------------------------------------------------- */
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 
-/** Reusable empty-state block. `action` maps to a data-action handled globally. */
 function emptyState({ iconName = 'inbox', title, text, action = '', actionLabel = '', actionStyle = 'btn--primary' }) {
   const button = action
     ? `<button type="button" class="btn ${actionStyle}" data-action="${escapeHtml(action)}">${escapeHtml(actionLabel)}</button>`
@@ -930,7 +820,6 @@ function emptyState({ iconName = 'inbox', title, text, action = '', actionLabel 
   `;
 }
 
-/** Shared task card used on the Dashboard and All Tasks views. */
 function taskCard(task, timeline) {
   const urgency = timeline.urgency;
   const progress = task.completed ? 100 : timeline.progressPercent;
@@ -988,11 +877,6 @@ function taskCard(task, timeline) {
   `;
 }
 
-/**
- * Full "Announced -> Today -> Deadline" timeline bar.
- * The elapsed section is filled with ink; the remaining section uses the
- * urgency tint and the marker sits at the current progress percentage.
- */
 function bigTimelineHtml(timeline) {
   const progress = timeline.completed ? 100 : timeline.progressPercent;
   const percentText = timeline.completed
@@ -1018,9 +902,6 @@ function bigTimelineHtml(timeline) {
   `;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 6. Dashboard view                                                          */
-/* -------------------------------------------------------------------------- */
 
 function compareByDeadline(a, b) {
   return (
@@ -1029,11 +910,6 @@ function compareByDeadline(a, b) {
   );
 }
 
-/**
- * Decide which dashboard week group a deadline belongs to.
- * Calendar weeks run Monday -> Sunday; anything after the current month goes
- * into an extra "Beyond This Month" group so no active task is ever hidden.
- */
 function dashboardGroupFor(deadline, now) {
   const weekStart = startOfWeek(now);
   const startOfThisWeek = weekStart.getTime();
@@ -1042,7 +918,7 @@ function dashboardGroupFor(deadline, now) {
   const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
   const time = deadline.getTime();
 
-  if (time < startOfNextWeek) return 'thisWeek'; // includes overdue tasks and the rest of this week
+  if (time < startOfNextWeek) return 'thisWeek';
   if (time < startOfFollowingWeek) return 'nextWeek';
   if (time < startOfNextMonth) return 'laterMonth';
   return 'beyond';
@@ -1079,11 +955,9 @@ function renderDashboard() {
 
   const crunchIds = detectCrunchWindows(tasks);
   const crunchEntries = activeEntries.filter((entry) => crunchIds.has(entry.task.id));
-  // "Crunch Days" = distinct calendar days that hold at least one crunch task.
   const crunchDayKeys = new Set(crunchEntries.map((entry) => localDateKey(entry.timeline.deadline)));
   const activeSubjects = new Set(activeEntries.map((entry) => entry.task.subject));
 
-  // Group active tasks into This Week / Next Week / Later This Month / Beyond.
   const groups = { thisWeek: [], nextWeek: [], laterMonth: [], beyond: [] };
   for (const entry of activeEntries) {
     groups[dashboardGroupFor(entry.timeline.deadline, now)].push(entry);
@@ -1174,9 +1048,6 @@ function renderDashboard() {
   `;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 7. All Tasks view                                                          */
-/* -------------------------------------------------------------------------- */
 
 function resetTaskFilters(overrides = {}) {
   state.taskFilters = {
@@ -1188,7 +1059,6 @@ function resetTaskFilters(overrides = {}) {
   };
 }
 
-/** Apply the All Tasks search, category, status, and sort controls. */
 function filterAndSortTasks(tasks, filters) {
   const query = filters.query.trim().toLowerCase();
 
@@ -1306,7 +1176,6 @@ function renderTasksView() {
   renderTaskResults();
 }
 
-/** Only the results list changes while typing, so the search box keeps focus. */
 function renderTaskResults() {
   const container = $('task-results');
   if (!container) return;
@@ -1359,9 +1228,6 @@ function renderTaskResults() {
   `;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 8. Timeline view                                                           */
-/* -------------------------------------------------------------------------- */
 
 function renderTimelineView() {
   const now = new Date();
@@ -1430,11 +1296,7 @@ function renderTimelineView() {
   `;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 9. Calendar view                                                           */
-/* -------------------------------------------------------------------------- */
 
-/** Group every task (active + completed) by its local deadline date. */
 function groupTasksByDate(tasks, now) {
   const byDate = new Map();
   for (const task of tasks) {
@@ -1449,12 +1311,10 @@ function groupTasksByDate(tasks, now) {
   return byDate;
 }
 
-/** Move the calendar one month and select a useful default day in that month. */
 function shiftCalendarMonth(delta) {
   const nextMonth = addMonths(state.calendarCursor, delta);
   const prefix = `${nextMonth.getFullYear()}-${pad2(nextMonth.getMonth() + 1)}-`;
 
-  // Land on the first deadline in that month if there is one, otherwise the 1st.
   const deadlineDays = getCachedTasks()
     .map((task) => localDateKey(new Date(task.deadline)))
     .filter((key) => key.startsWith(prefix))
@@ -1489,7 +1349,6 @@ function renderCalendarView() {
   const todayKey = localDateKey(now);
   const selectedEntries = byDate.get(selectedKey) || [];
 
-  // Six rows of seven days always cover a month, even when it starts on Sunday.
   const gridStart = startOfWeek(cursor);
   const days = Array.from({ length: 42 }, (_, index) => addDays(gridStart, index));
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -1586,16 +1445,12 @@ function renderCalendarView() {
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* 10. Subjects view                                                          */
-/* -------------------------------------------------------------------------- */
 
 function renderSubjectsView() {
   const now = new Date();
   const tasks = getCachedTasks();
   const crunchIds = detectCrunchWindows(tasks);
 
-  // Group tasks by subject name (trimmed and compared case-insensitively).
   const groups = new Map();
   for (const task of tasks) {
     const subject = (task.subject || 'General').trim() || 'General';
@@ -1698,11 +1553,7 @@ function renderSubjectsView() {
   `;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 11. Settings / Backup view                                                 */
-/* -------------------------------------------------------------------------- */
 
-/** True only when reminders are switched on AND the browser has granted permission. */
 function notificationsAreOn() {
   return Boolean(state.settings.notifications) &&
     'Notification' in window &&
@@ -1832,25 +1683,19 @@ function renderSettingsView() {
   $('reset-profile-btn').addEventListener('click', handleResetProfile);
 }
 
-/* -------------------------------------------------------------------------- */
-/* 12. Assignment Detail workspace                                            */
-/* -------------------------------------------------------------------------- */
 
-/** Revoke Blob URLs and invalidate any in-flight file refresh. */
 function clearDetailFileUrls() {
   state.detailToken += 1;
   for (const url of state.fileObjectUrls.values()) {
     try {
       URL.revokeObjectURL(url);
     } catch {
-      // Ignore URLs the browser has already cleaned up.
     }
   }
   state.fileObjectUrls.clear();
   state.detailFiles = new Map();
 }
 
-/** Keep the subject autocomplete in the task dialog current. */
 function updateSubjectSuggestions() {
   const subjects = [...new Set(getCachedTasks().map((task) => task.subject).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));
@@ -1876,7 +1721,6 @@ function setSavedNoteStatus(statusEl, message = 'Saved to your account') {
   statusEl.innerHTML = `${icon('check', 'icon--sm')}<span>${escapeHtml(message)}</span>`;
 }
 
-/** Called on every keystroke in the notes textarea; saves after a short pause. */
 function queueNotesSave(taskId, value, statusEl) {
   state.pendingNotes = { taskId, value, statusEl };
   window.clearTimeout(state.noteTimer);
@@ -1887,12 +1731,6 @@ function queueNotesSave(taskId, value, statusEl) {
   state.noteTimer = window.setTimeout(() => flushNotesSave(), 500);
 }
 
-/**
- * Write any pending notes immediately through the API. Saves are chained so an
- * older request can never finish after (and overwrite) a newer one. Returns a
- * promise that resolves to true when the latest save succeeded, so callers can
- * await it before switching views or changing the same task.
- */
 function flushNotesSave() {
   if (state.noteTimer) {
     window.clearTimeout(state.noteTimer);
@@ -1942,10 +1780,6 @@ function fileItemHtml(meta, objectUrl) {
   `;
 }
 
-/**
- * Load file metadata from IndexedDB, turn each Blob into a temporary object URL,
- * and paint the Materials Corner list. `token` guards against stale async results.
- */
 async function refreshDetailFiles(taskId, token) {
   const listEl = $('detail-file-list');
   if (!listEl) return;
@@ -1980,7 +1814,6 @@ async function refreshDetailFiles(taskId, token) {
       console.warn(`DueLine: could not read file "${meta.name}".`, error);
       continue;
     }
-    // The user may have navigated away while this async loop was waiting.
     if (token !== state.detailToken) return;
     if (!record?.blob) continue;
 
@@ -1995,7 +1828,6 @@ async function refreshDetailFiles(taskId, token) {
     : '<p class="materials-empty">No readable files yet. Try uploading again.</p>';
 }
 
-/** Validate and store dropped/selected files for one task, then refresh the list. */
 async function handleMaterialUpload(taskId, fileList, token) {
   const files = Array.from(fileList || []);
   if (files.length === 0) return;
@@ -2003,7 +1835,6 @@ async function handleMaterialUpload(taskId, fileList, token) {
   let added = 0;
   const errors = [];
 
-  // Pause the periodic live refresh until the upload and list refresh finish.
   state.busyJobs += 1;
   try {
     for (const file of files) {
@@ -2209,7 +2040,6 @@ function renderDetailView(taskId) {
     </div>
   `;
 
-  /* ----- Notes: debounced auto-save + blur/route-change flushing ----- */
   const notesEl = $('detail-notes');
   const saveStatusEl = $('detail-save-status');
   if (notesEl && saveStatusEl) {
@@ -2218,8 +2048,6 @@ function renderDetailView(taskId) {
   }
   $('save-notes-btn')?.addEventListener('click', async () => {
     if (!state.profile || !notesEl) return;
-    // Queue the current textarea value explicitly so the button also retries a
-    // save that failed while the server was unreachable.
     queueNotesSave(task.id, notesEl.value, saveStatusEl);
     const saved = await flushNotesSave();
     if (saved && saveStatusEl?.isConnected) {
@@ -2228,7 +2056,6 @@ function renderDetailView(taskId) {
     }
   });
 
-  /* ----- Materials: upload, view, download, delete ----- */
   const token = state.detailToken;
   const fileInput = $('detail-file-input');
   const uploadBtn = $('upload-file-btn');
@@ -2249,7 +2076,7 @@ function renderDetailView(taskId) {
 
   fileInput?.addEventListener('change', async () => {
     const files = [...(fileInput.files || [])];
-    fileInput.value = ''; // allow selecting the same file again later
+    fileInput.value = '';
     await handleMaterialUpload(task.id, files, token);
   });
 
@@ -2272,7 +2099,6 @@ function renderDetailView(taskId) {
     await handleMaterialUpload(task.id, [...(event.dataTransfer?.files || [])], token);
   });
 
-  // Dropping a file elsewhere in the panel should never make the browser navigate away.
   materialsPanel?.addEventListener('dragover', (event) => event.preventDefault());
   materialsPanel?.addEventListener('drop', (event) => event.preventDefault());
 
@@ -2297,7 +2123,6 @@ function renderDetailView(taskId) {
 
   refreshDetailFiles(task.id, token);
 
-  /* ----- Reference links ----- */
   $('detail-link-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const errorEl = $('detail-link-error');
@@ -2313,7 +2138,6 @@ function renderDetailView(taskId) {
     const rawUrl = urlInput.value.trim();
     if (!rawUrl) return showLinkError('Paste a reference URL first.');
 
-    // Accept "example.com/notes" and turn it into "https://example.com/notes".
     let candidate = rawUrl;
     if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate)) candidate = `https://${candidate}`;
 
@@ -2335,7 +2159,6 @@ function renderDetailView(taskId) {
 
     state.busyJobs += 1;
     try {
-      // Save any half-typed notes first so this link update never races them.
       await flushNotesSave();
       if (!state.profile) return;
 
@@ -2383,9 +2206,6 @@ function renderDetailView(taskId) {
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* 13. Add / edit task dialog                                                 */
-/* -------------------------------------------------------------------------- */
 
 function showTaskError(message) {
   dom.taskFormError.textContent = message;
@@ -2402,19 +2222,14 @@ function closeTaskDialog() {
   else state.editingTaskId = null;
 }
 
-/** Close the dialog when leaving the app view without triggering anything else. */
 function closeTaskDialogSilently() {
   if (dom.taskDialog?.open) dom.taskDialog.close();
   state.editingTaskId = null;
 }
 
-/**
- * Open the dialog for a new task (no ID) or an existing task (with ID).
- */
 async function openTaskDialog(taskId = null) {
   if (!state.profile) return;
 
-  // Save pending notes first so editing a task never works from stale data.
   await flushNotesSave();
   if (!state.profile) return;
 
@@ -2555,9 +2370,6 @@ async function handleTaskDelete() {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* 14. Notifications, backup, import/export, reset                            */
-/* -------------------------------------------------------------------------- */
 
 async function handleNotificationToggle() {
   if (!('Notification' in window)) {
@@ -2565,7 +2377,6 @@ async function handleNotificationToggle() {
     return;
   }
 
-  // Turning an active switch off.
   if (notificationsAreOn()) {
     state.settings = saveSettings({ notifications: false });
     showToast('Browser reminders turned off.');
@@ -2587,7 +2398,7 @@ async function handleNotificationToggle() {
     state.settings = saveSettings({ notifications: true });
     showToast('Browser reminders are on.');
     renderRoute({ scroll: false });
-    checkBrowserNotifications(); // send an immediate summary if something needs attention
+    checkBrowserNotifications();
   } else {
     state.settings = saveSettings({ notifications: false });
     showToast(
@@ -2629,7 +2440,6 @@ function exportSchedule() {
   }
 }
 
-/** Delete stored files for tasks that no longer exist after a replace/import. */
 async function cleanupOrphanedFiles(previousTasks, nextTasks) {
   const keepIds = new Set(nextTasks.map((task) => task.id));
   const removedIds = [...new Set(previousTasks.map((task) => task.id))].filter((id) => !keepIds.has(id));
@@ -2645,7 +2455,7 @@ async function cleanupOrphanedFiles(previousTasks, nextTasks) {
 async function handleImportFile(event) {
   const input = event.target;
   const file = input.files?.[0];
-  input.value = ''; // allow importing the same filename again
+  input.value = '';
   if (!file) return;
 
   if (file.size > 5 * 1024 * 1024) {
@@ -2701,8 +2511,6 @@ async function handleResetProfile() {
   );
   if (!confirmed) return;
 
-  // Stop any queued notes save and wait for one already in flight before the
-  // tasks it targets are deleted.
   if (state.noteTimer) window.clearTimeout(state.noteTimer);
   state.noteTimer = null;
   state.pendingNotes = null;
@@ -2729,7 +2537,6 @@ async function handleResetProfile() {
   try {
     window.sessionStorage.removeItem(NOTIFIED_KEY);
   } catch {
-    // Session storage is optional.
   }
 
   window.history.replaceState(null, '', '#/dashboard');
@@ -2743,11 +2550,7 @@ function resetCalendarState() {
   state.calendarSelected = localDateKey(now);
 }
 
-/* -------------------------------------------------------------------------- */
-/* 15. Global event wiring                                                    */
-/* -------------------------------------------------------------------------- */
 
-/* ----- "Done" confirmation dialog ----- */
 
 function openDoneDialog(task) {
   state.doneTaskId = task.id;
@@ -2769,10 +2572,6 @@ function closeDoneDialogSilently() {
   dom.doneConfirmBtn.textContent = 'Confirm Done';
 }
 
-/**
- * Entry point for every Done / Undo button. Active tasks ask for confirmation
- * first; completed tasks go straight back to active with no prompt.
- */
 function handleToggleDone(taskId) {
   const task = getCachedTaskById(taskId);
   if (!task) {
@@ -2788,7 +2587,6 @@ function handleToggleDone(taskId) {
   updateTaskCompletion(taskId, false);
 }
 
-/** Send a completion change to the API and redraw the current view. */
 async function updateTaskCompletion(taskId, completed) {
   state.busyJobs += 1;
   try {
@@ -2809,7 +2607,6 @@ async function updateTaskCompletion(taskId, completed) {
   }
 }
 
-/** Confirm Done: only now is the task actually marked as completed. */
 async function handleDoneConfirm() {
   if (state.doneBusy) return;
   const taskId = state.doneTaskId;
@@ -2850,10 +2647,6 @@ async function handleDoneConfirm() {
   }
 }
 
-/**
- * One delegated click handler covers task buttons rendered in any view:
- * add-task, open-task, toggle-done, edit-task, and clear-filters.
- */
 function handleDocumentClick(event) {
   const target = event.target.closest('[data-action]');
   if (!target) return;
@@ -2885,7 +2678,6 @@ function handleDocumentClick(event) {
 }
 
 function bindEvents() {
-  // Auth screen: tabs + form
   dom.welcomeForm.addEventListener('submit', handleAuthSubmit);
   dom.welcomePasswordToggle.addEventListener('click', togglePasswordVisibility);
   dom.authTabs.forEach((tab) => {
@@ -2902,13 +2694,10 @@ function bindEvents() {
     });
   });
 
-  // Sidebar Log out
   dom.sidebarLogout.addEventListener('click', handleLogout);
 
-  // Hash-based SPA navigation (back/forward buttons and direct links work too)
   window.addEventListener('hashchange', handleHashChange);
 
-  // Sidebar / mobile drawer
   dom.mobileMenuBtn.addEventListener('click', toggleSidebar);
   dom.mobileAddBtn.addEventListener('click', () => openTaskDialog());
   dom.sidebarBackdrop.addEventListener('click', closeSidebar);
@@ -2922,17 +2711,14 @@ function bindEvents() {
     if (window.innerWidth > 1024) closeSidebar();
   });
 
-  // Global alert banner and delegated task actions
   dom.alertBanner.addEventListener('click', handleAlertAction);
   document.addEventListener('click', handleDocumentClick);
 
-  // Add/edit task dialog
   dom.taskForm.addEventListener('submit', handleTaskSubmit);
   dom.taskDialogClose.addEventListener('click', closeTaskDialog);
   dom.taskCancelBtn.addEventListener('click', closeTaskDialog);
   dom.taskDeleteBtn.addEventListener('click', handleTaskDelete);
   dom.taskDialog.addEventListener('click', (event) => {
-    // A click whose target is the <dialog> itself landed on the backdrop.
     if (event.target === dom.taskDialog) closeTaskDialog();
   });
   dom.taskDialog.addEventListener('close', () => {
@@ -2940,13 +2726,11 @@ function bindEvents() {
     hideTaskError();
   });
 
-  // Confirm "Done" dialog: Cancel / backdrop / Esc dismiss; only Confirm saves.
   dom.doneConfirmBtn.addEventListener('click', handleDoneConfirm);
   dom.doneCancelBtn.addEventListener('click', () => {
     if (!state.doneBusy) closeDoneDialogSilently();
   });
   dom.doneDialog.addEventListener('cancel', (event) => {
-    // Keep the dialog open while the completion request is in flight.
     if (state.doneBusy) event.preventDefault();
     else closeDoneDialogSilently();
   });
@@ -2961,7 +2745,6 @@ function bindEvents() {
     dom.doneConfirmBtn.textContent = 'Confirm Done';
   });
 
-  // If the deadline is moved before the announced time, pull "announced" back automatically.
   dom.taskDeadline.addEventListener('change', () => {
     const deadline = new Date(dom.taskDeadline.value);
     const announced = new Date(dom.taskAnnounced.value);
@@ -2974,23 +2757,17 @@ function bindEvents() {
     }
   });
 
-  // Never lose half-typed notes when the tab closes or becomes hidden.
   window.addEventListener('beforeunload', () => flushNotesSave());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flushNotesSave();
     else {
-      // Coming back to the tab: catch the countdowns up at once, then check reminders.
       liveRefresh();
       checkBrowserNotifications();
     }
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* 16. Boot                                                                   */
-/* -------------------------------------------------------------------------- */
 
-/** Validate a saved JWT on load, then enter the app — or show the login screen. */
 async function restoreSession() {
   if (!getAuthToken()) {
     openAuth('login');
@@ -3000,7 +2777,7 @@ async function restoreSession() {
   openAuth('login', { loading: true });
   try {
     const profile = await getCurrentUser();
-    await getTasks(); // fill the in-memory cache before the first render
+    await getTasks();
     enterApp(profile);
   } catch (error) {
     logoutUser();
@@ -3019,11 +2796,8 @@ function boot() {
   state.settings = getSettings();
   resetCalendarState();
 
-  // Reminder check every minute while the tab is open (safe to run even on the auth screen).
   window.setInterval(checkBrowserNotifications, 60_000);
 
-  // Live countdowns: refresh whatever view is open every 30 seconds.
-  // liveRefresh() skips itself while the auth screen or a dialog is up.
   window.setInterval(liveRefresh, LIVE_TICK_MS);
 
   restoreSession();

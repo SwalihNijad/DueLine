@@ -1,17 +1,9 @@
-/**
- * Task model — one deadline that belongs to exactly one user.
- *
- * API field names use "date" (`announcedDate`, `dueDate`) while the frontend
- * keeps its original names (`announcedAt`, `deadline`). `src/storage.js` maps
- * between the two so the existing UI and scheduler stay unchanged.
- */
 
 const mongoose = require('mongoose');
 
 const CATEGORIES = ['Assignment', 'Lab Exam', 'Internal', 'Project', 'Other'];
 const PRIORITIES = ['high', 'medium', 'low'];
 
-/** Only http(s) URLs are accepted, both here and in the frontend. */
 function isHttpUrl(value) {
   if (typeof value !== 'string' || !value.trim()) return false;
   try {
@@ -100,13 +92,9 @@ const taskSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// The dashboard and calendar ask for a user's tasks ordered by due date, while
-// the list endpoint returns newest-created first. A compound index helps both.
 taskSchema.index({ userId: 1, dueDate: 1 });
 taskSchema.index({ userId: 1, createdAt: -1 });
 
-// Expose `id` instead of Mongo's `_id` in JSON responses, and hide bookkeeping
-// fields the frontend does not need.
 taskSchema.set('toJSON', {
   transform: (_document, returned) => {
     returned.id = returned._id.toString();

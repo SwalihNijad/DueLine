@@ -1,11 +1,5 @@
-/* ==========================================================================
-   DueLine — style.css
-   A calm, high-contrast, minimalist interface.
-   Colour is reserved for urgency: green = safe, amber = warning, red = urgent.
-   Everything else uses warm paper, white, ink, and neutral greys.
-   ========================================================================== */
 
-/* ---------- 1. Design tokens ---------- */
+
 :root {
   --bg: #f2f2ee;
   --surface: #ffffff;
@@ -46,7 +40,6 @@
   --focus-ring: 0 0 0 3px rgba(24, 32, 28, 0.22);
 }
 
-/* ---------- 2. Reset & base ---------- */
 *,
 *::before,
 *::after {
@@ -188,13 +181,11 @@ code {
   text-align: center;
 }
 
-/* Urgency palettes used by cards, banners, timeline bars, dots and labels. */
 .u-safe    { --u: var(--green); --u-bg: var(--green-bg); --u-line: var(--green-line); }
 .u-warning { --u: var(--amber); --u-bg: var(--amber-bg); --u-line: var(--amber-line); }
 .u-critical{ --u: var(--red);   --u-bg: var(--red-bg);   --u-line: var(--red-line); }
 .u-done    { --u: var(--muted); --u-bg: var(--surface-sunken); --u-line: var(--line); }
 
-/* ---------- 3. Buttons ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -317,7 +308,6 @@ code {
   background: #27342d;
 }
 
-/* ---------- 4. Form controls ---------- */
 .field {
   display: flex;
   flex-direction: column;
@@ -393,7 +383,6 @@ code {
   color: var(--muted);
 }
 
-/* Password field with a show/hide eye toggle (Log In & Sign Up). */
 .password-field {
   position: relative;
 }
@@ -450,7 +439,6 @@ code {
   font-weight: 550;
 }
 
-/* ---------- 5. Brand mark ---------- */
 .brand {
   display: inline-flex;
   align-items: center;
@@ -488,9 +476,6 @@ code {
   letter-spacing: -0.02em;
 }
 
-/* ---------- 6. Auth screen (Log In / Sign Up split layout) ---------- */
-/* Full-viewport, edge-to-edge two-column split: dark brand panel on the left,
-   the form on the right. There is no outer card or frame around either side. */
 .auth {
   min-height: 100vh;
   display: grid;
@@ -667,7 +652,6 @@ code {
   margin-top: 2px;
 }
 
-/* ---------- 7. App shell & fixed sidebar ---------- */
 .app {
   min-height: 100vh;
 }
@@ -883,7 +867,6 @@ code {
   display: none;
 }
 
-/* ---------- 8. View headings & alert banner ---------- */
 .view {
   animation: riseIn 300ms var(--ease) both;
 }
@@ -979,7 +962,6 @@ code {
   border-color: rgba(24, 32, 28, 0.16);
 }
 
-/* ---------- 9. Dashboard stat cards ---------- */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1064,7 +1046,6 @@ code {
   line-height: 1.4;
 }
 
-/* ---------- 10. Week sections & task grid ---------- */
 .week-section {
   margin-bottom: 34px;
 }
@@ -1121,7 +1102,6 @@ code {
   background: rgba(255, 255, 255, 0.35);
 }
 
-/* ---------- 11. Task card ---------- */
 .task-card {
   display: flex;
   flex-direction: column;
@@ -1238,7 +1218,6 @@ code {
   text-underline-offset: 3px;
 }
 
-/* Mini progress bar: elapsed ink fill + urgency-tinted remainder + today marker. */
 .mini-timeline {
   --p: 0%;
   padding-top: 2px;
@@ -1366,7 +1345,6 @@ code {
   opacity: 0.72;
 }
 
-/* ---------- 12. Empty states & small badges ---------- */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -1438,7 +1416,6 @@ code {
   color: var(--green);
 }
 
-/* ---------- 13. All Tasks toolbar & results ---------- */
 .task-toolbar {
   display: grid;
   gap: 12px;
@@ -1520,7 +1497,6 @@ code {
   font-weight: 650;
 }
 
-/* ---------- 14. Timeline view ---------- */
 .view-legend {
   display: flex;
   flex-wrap: wrap;
@@ -1620,7 +1596,6 @@ code {
   white-space: nowrap;
 }
 
-/* Large timeline bar: elapsed vs remaining, with a floating "Today" marker. */
 .big-timeline {
   --p: 0%;
   position: relative;
@@ -1731,7 +1706,6 @@ code {
   white-space: nowrap;
 }
 
-/* ---------- 15. Calendar view ---------- */
 .calendar-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
@@ -1989,7 +1963,6 @@ code {
   color: var(--muted-light);
 }
 
-/* ---------- 16. Subjects view ---------- */
 .subjects-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2148,7 +2121,6 @@ code {
   font-size: 13px;
 }
 
-/* ---------- 17. Settings / Backup view ---------- */
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2426,7 +2398,6 @@ code {
   line-height: 1.5;
 }
 
-/* ---------- 18. Assignment detail workspace ---------- */
 .detail__topbar {
   display: flex;
   align-items: center;
@@ -3018,7 +2989,6 @@ code {
   border-style: solid;
 }
 
-/* ---------- 19. Task dialog ---------- */
 .modal {
   width: min(620px, calc(100% - 28px));
   max-height: calc(100vh - 36px);
@@ -3099,7 +3069,6 @@ code {
   margin-left: auto;
 }
 
-/* Confirm "Done" dialog: compact, calm, single decision. */
 .done-modal {
   width: min(440px, calc(100% - 28px));
   border-radius: 22px;
@@ -3149,7 +3118,6 @@ code {
   margin-top: 24px;
 }
 
-/* ---------- 20. Toasts ---------- */
 .toast-region {
   position: fixed;
   right: 20px;
@@ -3194,7 +3162,6 @@ code {
   animation: toastOut 180ms ease both;
 }
 
-/* ---------- 21. Animations ---------- */
 @keyframes riseIn {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -3229,9 +3196,6 @@ code {
   }
 }
 
-/* ---------- 22. Responsive layout ---------- */
-
-/* Below 1120px the calendar stacks so neither column gets cramped. */
 @media (max-width: 1120px) {
   .calendar-layout {
     grid-template-columns: 1fr;
@@ -3247,7 +3211,6 @@ code {
   }
 }
 
-/* Below 1024px the fixed sidebar becomes an off-canvas drawer. */
 @media (max-width: 1024px) {
   .sidebar {
     z-index: 60;
@@ -3321,7 +3284,6 @@ code {
     position: static;
   }
 
-  /* Stacked auth screen: compact brand header on top, form below. */
   .auth {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;

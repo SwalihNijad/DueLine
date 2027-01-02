@@ -1,26 +1,3 @@
-/**
- * storage.js — DueLine's data layer.
- *
- * Three stores, each with one clear job:
- *   • Backend API (Express + MongoDB) -> account and tasks. Task calls send the
- *     saved JWT as `Authorization: Bearer <token>`.
- *   • localStorage                   -> ONLY the JWT token, plus the small UI
- *     settings object (notification switch). The user profile is never stored
- *     here; it always comes from the API.
- *   • IndexedDB                      -> uploaded files (Blobs). They stay on this
- *     device because large PDFs and images do not belong in MongoDB or a JSON
- *     backup.
- *
- * The rest of the app never touches fetch, storage keys, or IndexedDB directly;
- * it calls the functions exported here. That keeps persistence in one file.
- *
- * API base URL
- * ------------
- * Defaults to http://localhost:5000/api. To point at another server without
- * editing this file, either set `window.DUELINE_API_BASE_URL` before app.js
- * loads, or run this once in the browser console and reload:
- *   localStorage.setItem('dueline.apiBaseUrl', 'https://your-api.example.com/api');
- */
 
 import { CATEGORIES, PRIORITIES } from './scheduler.js';
 
@@ -36,49 +13,35 @@ const DB_NAME = 'dueline-materials';
 const DB_VERSION = 1;
 const STORE_NAME = 'files';
 
-/** Reject files larger than 25 MB so one upload cannot fill the browser quota. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 const DEFAULT_SETTINGS = { notifications: false };
 const DEFAULT_API_BASE_URL = 'http://localhost:5000/api';
 
-/** Resolve the API base URL once when this module loads. */
 function resolveApiBaseUrl() {
   let override = '';
   try {
     override = globalThis.localStorage?.getItem(KEYS.apiOverride) || '';
   } catch {
-    // localStorage can be unavailable in private modes; fall back to the default.
   }
   const raw = override || globalThis.DUELINE_API_BASE_URL || DEFAULT_API_BASE_URL;
   return String(raw).replace(/\/+$/, '');
 }
 
-/** Configurable API root, e.g. http://localhost:5000/api (no trailing slash). */
 export const API_BASE_URL = resolveApiBaseUrl();
 
-/* -------------------------------------------------------------------------- */
-/* In-memory cache                                                            */
-/* -------------------------------------------------------------------------- */
 
-// The UI renders synchronously from this cache; getTasks() refreshes it from
-// the API. Mutations below update it as soon as the server confirms a change.
 let taskCache = [];
 let tasksLoaded = false;
 let currentUser = null;
 
-/* -------------------------------------------------------------------------- */
-/* Small helpers                                                              */
-/* -------------------------------------------------------------------------- */
 
-/** Create a reasonably unique ID without needing any library. */
 function makeId(prefix) {
   const uuid = globalThis.crypto?.randomUUID?.();
   if (uuid) return `${prefix}_${uuid}`;
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Parse JSON from localStorage, returning `fallback` for missing/corrupt data. */
 function readJson(key, fallback) {
   try {
     const raw = globalThis.localStorage?.getItem(key);
@@ -91,7 +54,6 @@ function readJson(key, fallback) {
   }
 }
 
-/** Write JSON to localStorage and turn quota/security errors into readable ones. */
 function writeJson(key, value) {
   try {
     globalThis.localStorage.setItem(key, JSON.stringify(value));
@@ -110,11 +72,7 @@ function toIsoDate(value, fallback) {
   return isValidDateValue(value) ? new Date(value).toISOString() : fallback;
 }
 
-/* -------------------------------------------------------------------------- */
-/* JWT token (localStorage)                                                   */
-/* -------------------------------------------------------------------------- */
 
-/** Return the saved JWT, or null when nobody is logged in. */
 export function getAuthToken() {
   try {
     const token = globalThis.localStorage?.getItem(KEYS.token);
@@ -124,7 +82,6 @@ export function getAuthToken() {
   }
 }
 
-/** True when a JWT is present. The server still decides whether it is valid. */
 export function isLoggedIn() {
   return Boolean(getAuthToken());
 }
@@ -146,15 +103,7 @@ function removeAuthToken() {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* API client                                                                 */
-/* -------------------------------------------------------------------------- */
 
-/**
- * Call the DueLine API and return parsed JSON.
- * Errors carry `status` (HTTP code, or 0 when the server cannot be reached) so
- * the UI can tell "session expired" (401) apart from other failures.
- */
 async function apiRequest(path, { method = 'GET', body, auth = true } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -178,7 +127,6 @@ async function apiRequest(path, { method = 'GET', body, auth = true } = {}) {
     throw error;
   }
 
-  // Read as text first so an empty 204/500 body cannot crash JSON parsing.
   const text = await response.text();
   let data = null;
   if (text) {
@@ -199,11 +147,7 @@ async function apiRequest(path, { method = 'GET', body, auth = true } = {}) {
   return data;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Auth helpers                                                               */
-/* -------------------------------------------------------------------------- */
 
-/** Save the token + profile returned by register/login. */
 function acceptAuthResponse(data) {
   if (!data || typeof data.token !== 'string' || !data.token) {
     throw new Error('The server did not return a login token. Please try again.');
@@ -216,7 +160,6 @@ function acceptAuthResponse(data) {
   return { token: data.token, user: data.user };
 }
 
-/** Create an account and log in. Returns { token, user }. */
 export async function registerUser({ name, email, password, semester, section } = {}) {
   const data = await apiRequest('/auth/register', {
     method: 'POST',
@@ -226,7 +169,6 @@ export async function registerUser({ name, email, password, semester, section } 
   return acceptAuthResponse(data);
 }
 
-/** Log in with email + password. Returns { token, user }. */
 export async function loginUser({ email, password } = {}) {
   const data = await apiRequest('/auth/login', {
     method: 'POST',
@@ -236,7 +178,6 @@ export async function loginUser({ email, password } = {}) {
   return acceptAuthResponse(data);
 }
 
-/** Ask the API who the saved token belongs to. Returns the user profile. */
 export async function getCurrentUser() {
   if (!getAuthToken()) {
     const error = new Error('Please log in to continue.');
@@ -250,11 +191,6 @@ export async function getCurrentUser() {
   return user;
 }
 
-/**
- * Forget the token and the local task cache. This is synchronous and never
- * throws, so it is safe to call from error handlers. Uploaded files stay in
- * IndexedDB (use Reset or deleteTask to remove them).
- */
 export function logoutUser() {
   removeAuthToken();
   currentUser = null;
@@ -262,19 +198,11 @@ export function logoutUser() {
   tasksLoaded = false;
 }
 
-/** The last profile fetched from the API, or null. Not persisted. */
 export function getCurrentUserCache() {
   return currentUser;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Task validation / normalisation                                            */
-/* -------------------------------------------------------------------------- */
 
-/**
- * Keep only safe, well-formed reference links (http/https only).
- * This prevents imported backups or API data from injecting `javascript:` links.
- */
 function sanitizeLinks(links) {
   if (!Array.isArray(links)) return [];
   const clean = [];
@@ -292,19 +220,11 @@ function sanitizeLinks(links) {
         url: parsed.href,
       });
     } catch {
-      // Not a valid URL: silently skip it.
     }
   }
   return clean;
 }
 
-/**
- * Build a clean task object from user input, optionally merging it over an
- * existing task. Unknown fields are dropped so stored data stays predictable.
- *
- * This uses the frontend's field names (`announcedAt`, `deadline`); the API
- * uses `announcedDate` and `dueDate`. See taskFromApi() and toApiPayload().
- */
 function normalizeTask(input, existing = null, nowIso = new Date().toISOString()) {
   if (!input || typeof input !== 'object') throw new Error('Task data must be an object.');
 
@@ -368,11 +288,7 @@ function normalizeTask(input, existing = null, nowIso = new Date().toISOString()
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* API <-> frontend task mapping                                              */
-/* -------------------------------------------------------------------------- */
 
-/** Convert an API task (announcedDate/dueDate) into the frontend shape. */
 function taskFromApi(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Task data from the server is not an object.');
 
@@ -394,7 +310,6 @@ function taskFromApi(raw) {
   );
 }
 
-/** Convert a frontend task into the fields the API expects. */
 function toApiPayload(task) {
   return {
     title: task.title,
@@ -409,10 +324,6 @@ function toApiPayload(task) {
   };
 }
 
-/**
- * Build a PUT body containing only the fields in `patch`. Partial updates keep
- * a notes autosave from overwriting a simultaneous link or completion change.
- */
 function toApiPatchPayload(merged, patch) {
   const has = (key) => Object.prototype.hasOwnProperty.call(patch, key);
   const body = {};
@@ -432,15 +343,7 @@ function unwrapTask(data) {
   return data && typeof data === 'object' && data.task ? data.task : data;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Task CRUD (backend API, cached in memory)                                  */
-/* -------------------------------------------------------------------------- */
 
-/**
- * Fetch every task for the logged-in user from the API and refresh the cache.
- * Other views read the cache synchronously through getCachedTasks().
- * @returns {Promise<object[]>}
- */
 export async function getTasks() {
   const data = await apiRequest('/tasks');
   const rawTasks = Array.isArray(data) ? data : data?.tasks;
@@ -460,26 +363,18 @@ export async function getTasks() {
   return taskCache;
 }
 
-/** Last fetched task list (newest first). Never triggers a network request. */
 export function getCachedTasks() {
   return taskCache;
 }
 
-/** Find one task in the local cache, or null. Never triggers a network request. */
 export function getCachedTaskById(id) {
   return taskCache.find((task) => task.id === id) || null;
 }
 
-/** True once getTasks() has succeeded for the current login. */
 export function areTasksLoaded() {
   return tasksLoaded;
 }
 
-/**
- * Create a task through the API.
- * Accepts { title, subject, category, priority, deadline, announcedAt?, notes?, links? }.
- * @returns {Promise<object>} the saved task (with the server-generated id)
- */
 export async function createTask(input) {
   const nowIso = new Date().toISOString();
   const prepared = normalizeTask(input, null, nowIso);
@@ -491,10 +386,6 @@ export async function createTask(input) {
   return saved;
 }
 
-/**
- * Partially update a task through the API. Only supplied fields change.
- * Resolves to the updated task, or null when it no longer exists (404).
- */
 export async function updateTask(id, patch) {
   const existing = taskCache.find((task) => task.id === id);
   if (!existing) return null;
@@ -524,10 +415,6 @@ export async function updateTask(id, patch) {
   return updated;
 }
 
-/**
- * Delete a task through the API and remove its IndexedDB files.
- * Resolves to true when it existed, false when the server already had no such task.
- */
 export async function deleteTask(id) {
   let existed = true;
   try {
@@ -539,7 +426,6 @@ export async function deleteTask(id) {
 
   taskCache = taskCache.filter((task) => task.id !== id);
 
-  // File cleanup should never stop the task itself from being deleted.
   try {
     await deleteFilesForTask(id);
   } catch (error) {
@@ -548,11 +434,6 @@ export async function deleteTask(id) {
   return existed;
 }
 
-/**
- * Validate a batch of raw tasks (used by JSON import).
- * Invalid entries are skipped; duplicate IDs receive a fresh ID.
- * @returns {{ tasks: object[], skipped: number }}
- */
 function prepareTasks(rawTasks) {
   if (!Array.isArray(rawTasks)) throw new Error('Task backup must be an array.');
   const nowIso = new Date().toISOString();
@@ -580,21 +461,11 @@ function prepareTasks(rawTasks) {
   return { tasks, skipped };
 }
 
-/**
- * Replace the user's whole task list (JSON import).
- *
- * The API only exposes single-task endpoints, so this creates all new tasks
- * first (rolling them back if one fails), then deletes the previous tasks, and
- * finally re-reads the list so the cache matches the server exactly.
- * @returns {Promise<{ tasks: object[], skipped: number }>}
- */
 export async function replaceTasks(rawTasks) {
   const { tasks: prepared, skipped } = prepareTasks(rawTasks);
   const previous = [...taskCache];
   const created = [];
 
-  // Create phase: if anything fails, remove what we already created so the
-  // student's old list is still intact.
   try {
     for (const task of prepared) {
       const data = await apiRequest('/tasks', { method: 'POST', body: toApiPayload(task) });
@@ -611,7 +482,6 @@ export async function replaceTasks(rawTasks) {
     throw error;
   }
 
-  // Delete phase: every task that was in the old list goes away.
   let removalFailures = 0;
   for (const oldTask of previous) {
     try {
@@ -624,7 +494,6 @@ export async function replaceTasks(rawTasks) {
     }
   }
 
-  // Sync the cache with what the server actually holds now.
   try {
     await getTasks();
   } catch (error) {
@@ -639,9 +508,6 @@ export async function replaceTasks(rawTasks) {
   return { tasks: taskCache, skipped };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Settings (localStorage)                                                    */
-/* -------------------------------------------------------------------------- */
 
 export function getSettings() {
   const stored = readJson(KEYS.settings, {});
@@ -665,20 +531,8 @@ export function clearSettings() {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Reset (account tasks + this device)                                        */
-/* -------------------------------------------------------------------------- */
 
-/**
- * Delete every task saved to the account through the API, then clear the JWT,
- * reminder settings, legacy local data, and all uploaded files on this device.
- * The account itself is kept, so the student can log in again.
- *
- * If any task deletion fails, the error is thrown and the token/settings/files
- * stay in place; tasks already deleted are removed from the cache too.
- */
 export async function resetAllData() {
-  // Start from the server's list, not a possibly stale cache.
   const tasks = await getTasks();
 
   for (const task of tasks) {
@@ -710,13 +564,9 @@ export async function resetAllData() {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Uploaded materials (IndexedDB — always local to this device)               */
-/* -------------------------------------------------------------------------- */
 
 let databasePromise = null;
 
-/** Open (and cache) the IndexedDB database that stores uploaded files. */
 function openDatabase() {
   if (!globalThis.indexedDB) {
     return Promise.reject(new Error('This browser does not support IndexedDB, so file uploads are unavailable.'));
@@ -730,14 +580,12 @@ function openDatabase() {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-        // Index lets us quickly find every file that belongs to one task.
         store.createIndex('taskId', 'taskId', { unique: false });
       }
     };
 
     request.onsuccess = () => {
       const db = request.result;
-      // If another tab upgrades the database, close this connection cleanly.
       db.onversionchange = () => {
         db.close();
         databasePromise = null;
@@ -754,10 +602,6 @@ function openDatabase() {
   return databasePromise;
 }
 
-/**
- * Run one IndexedDB transaction and resolve when it commits.
- * `operation(store)` must return the IDBRequest whose result we want back.
- */
 async function runTransaction(mode, operation) {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -778,7 +622,6 @@ async function runTransaction(mode, operation) {
   });
 }
 
-/** Convert a stored record into metadata (without the heavy Blob). */
 function toFileMeta(record) {
   return {
     id: record.id,
@@ -790,10 +633,6 @@ function toFileMeta(record) {
   };
 }
 
-/**
- * Save an uploaded File/Blob for a task in IndexedDB.
- * @returns {Promise<object>} file metadata (id, name, type, size, uploadedAt)
- */
 export async function addFile(taskId, file) {
   if (!taskId) throw new Error('Files must belong to a task.');
   if (!(file instanceof Blob)) throw new Error('Please choose a valid file to upload.');
@@ -815,7 +654,6 @@ export async function addFile(taskId, file) {
   return toFileMeta(record);
 }
 
-/** List the files attached to one task (newest first), without their Blobs. */
 export async function getFilesForTask(taskId) {
   const rows = await runTransaction('readonly', (store) => store.index('taskId').getAll(taskId));
   return (rows || [])
@@ -823,18 +661,15 @@ export async function getFilesForTask(taskId) {
     .sort((a, b) => String(b.uploadedAt).localeCompare(String(a.uploadedAt)));
 }
 
-/** Fetch one complete file record, including its Blob, for viewing/downloading. */
 export async function getFile(id) {
   const record = await runTransaction('readonly', (store) => store.get(id));
   return record || null;
 }
 
-/** Delete a single uploaded file. */
 export async function deleteFile(id) {
   await runTransaction('readwrite', (store) => store.delete(id));
 }
 
-/** Delete every file attached to a task (used by deleteTask and reset). */
 export async function deleteFilesForTask(taskId) {
   await runTransaction('readwrite', (store) => {
     const index = store.index('taskId');
@@ -846,7 +681,6 @@ export async function deleteFilesForTask(taskId) {
   });
 }
 
-/** Remove every uploaded file from IndexedDB. */
 export async function clearFiles() {
   await runTransaction('readwrite', (store) => store.clear());
 }

@@ -1,14 +1,3 @@
-/**
- * DueLine API — Express + MongoDB backend.
- *
- * Reads configuration from `server/.env` (loaded with an explicit path so it
- * works whether you run `npm start` inside `server/` or `node server/index.js`
- * from the project root):
- *
- *   MONGO_URI   MongoDB connection string (Atlas M0 or local MongoDB)
- *   JWT_SECRET  long random secret used to sign login tokens
- *   PORT        port to listen on (default 5000)
- */
 
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -25,8 +14,6 @@ const DEFAULT_PORT = 5000;
 function createApp() {
   const app = express();
 
-  // Allow the static frontend (any origin/port) to call this API, including
-  // the Authorization header on preflight requests.
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
 
@@ -42,14 +29,10 @@ function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/tasks', taskRoutes);
 
-  // Unknown API routes return JSON instead of Express's default HTML page.
   app.use((req, res) => {
     res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` });
   });
 
-  // Central error handler: turns validation / duplicate-key / JSON errors into
-  // small, readable JSON responses the frontend can show inline.
-  // eslint-disable-next-line no-unused-vars
   app.use((error, _req, res, next) => {
     if (res.headersSent) return next(error);
 
