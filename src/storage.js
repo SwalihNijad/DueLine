@@ -549,7 +549,7 @@ export async function deleteTask(id) {
 }
 
 /**
- * Validate a batch of raw tasks (used by import and sample data).
+ * Validate a batch of raw tasks (used by JSON import).
  * Invalid entries are skipped; duplicate IDs receive a fresh ID.
  * @returns {{ tasks: object[], skipped: number }}
  */
@@ -581,7 +581,7 @@ function prepareTasks(rawTasks) {
 }
 
 /**
- * Replace the user's whole task list (JSON import and Load Sample Data).
+ * Replace the user's whole task list (JSON import).
  *
  * The API only exposes single-task endpoints, so this creates all new tasks
  * first (rolling them back if one fails), then deletes the previous tasks, and
