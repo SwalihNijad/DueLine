@@ -223,4 +223,11 @@ or:
 npm test
 ```
 
-All five scheduler tests should pass.
+All five tests should pass. They test `src/scheduler.js`, which powers countdowns, urgency colours, crunch alerts, milestone plans, and urgent-task lists across every view:
+
+- **`getTaskTimeline`** — progress percentage, countdown labels, the exact 48-hour critical boundary, the 4-day warning boundary, overdue formatting, and completed tasks.
+- **`detectCrunchWindows`** — close-pair detection, custom window sizes, chained deadlines, empty lists, and invalid window values.
+- **`generateMilestones`** — plans for 0, 1, 2–7, and 8+ days, plus decimal and invalid inputs.
+- **`getUrgentTasks`** — overdue and due-soon sorting, the 48-hour boundary, completed-task filtering, and bad dates.
+
+These parts matter because a boundary mistake would show the wrong colour, alert, or study plan on the dashboard, cards, timeline, calendar, and task workspace. The GitHub Actions workflow in `.github/workflows/ci.yml` runs `node --test` on Node 20 for every push and pull request; the latest run passes in the repository's **Actions** tab.
