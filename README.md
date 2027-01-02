@@ -75,13 +75,25 @@ No frontend framework, bundler, or build step is used.
 ## 4. Screenshots / Output
 
 
-```markdown
-screenshots/login.png
-![Log In / Sign Up](screenshots/login.png)
-![Dashboard](screenshots/dashboard.png)
-![Task Workspace](screenshots/task-detail.png)
-![Settings](screenshots/settings.png)
-```
+### Log In
+
+![DueLine Log In screen](server/screenshots/login.png)
+
+### Sign Up
+
+![DueLine Sign Up screen](server/screenshots/signup.png)
+
+### Dashboard
+
+![DueLine Dashboard](server/screenshots/dashboard.png)
+
+### Task Workspace
+
+![DueLine Task Workspace](server/screenshots/task-detail.png)
+
+### Settings
+
+![DueLine Settings](server/screenshots/settings.png)
 
 **Backend startup output**
 
