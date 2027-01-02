@@ -1,0 +1,11 @@
+{
+  "name": "dueline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A calm semester deadline tracker for college students, with a vanilla JS frontend and an Express + MongoDB API.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test"
+  }
+}
